@@ -19,7 +19,7 @@ var models = ChatGptRegistration.ModelsEndpoint;
 await Try("earlier transport, model list", NativeInferenceRoute.Transport(models), describe: true, target: models);
 await Try("new transport, model list", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(models), target: models);
 
-string name, SocketsHttpHandler handler, bool describe = false, Uri? target = null)
+async Task Try(string name, SocketsHttpHandler handler, bool describe = false, Uri? target = null)
 {
     var decide = handler.SslOptions.RemoteCertificateValidationCallback;
     handler.SslOptions.RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
