@@ -44,10 +44,28 @@ This command tests file custody and cryptographic identity under the provider ep
 ## ChatGPT OAuth certificate revocation
 
 The native macOS chain evaluator may return unknown revocation status for a
-CRL-only issuer even when ordinary TLS succeeds. Leave the default platform
-transport fail-closed. An authorized deployment can instead select the
-versioned native revocation profile for OAuth credential commands by pinning all
-four inputs:
+CRL-only issuer even when ordinary TLS succeeds. On Linux, the offline revocation
+mode of this transport leaves it unknown for every issuer without a cached list.
+The default transport then answers revocation itself and needs no setting. When
+every other platform check passed and only revocation is unknown, the Worker
+downloads the list that each certificate below the root names, over plain HTTP on port 80, and checks the
+issuer's signature, the dates, the scope and the serial number. All other
+platform refusals stand.
+
+- **Refresh:** lists are read again for each connection and never stored. There
+  is nothing to pin, renew or export.
+- **Offline or expired:** without a current list for every certificate the
+  connection is refused before its request, and the saved credential stays.
+  Sign-in opens two connections, for the token exchange and the signing keys. If
+  the lists become unavailable between them, the code is already used. In both
+  cases sign in again. A refused refresh sends nothing but leaves its pending
+  marker, and the owner must reauthorize.
+- **Limits:** five seconds for all lists of a connection and 8 MiB for each. No
+  proxy or redirect is used. The Worker must be able to reach the issuer's list
+  address.
+
+An authorized deployment can instead select the versioned native revocation
+profile for OAuth credential commands by pinning all four inputs:
 
 - `CONFLUXOR_CHATGPT_OAUTH_TRUST_ANCHOR_DER` and
   `CONFLUXOR_CHATGPT_OAUTH_TRUST_ANCHOR_SHA256`
@@ -57,7 +75,7 @@ four inputs:
 Use one independently approved DER root and a current issuer-signed PEM CRL
 bundle covering the chain. Use canonical paths in operator-controlled custody.
 Refresh and independently pin the bundle before its earliest expiry and after
-the issuer changes chain. The process does not download trust inputs, change
+the issuer changes chain. This profile does not download trust inputs, change
 global trust, or continue after a missing export or failed check. Pin the
 reviewed hybrid library using the existing native library controls. A bridge
 without `ox_curl_transfer_revocation_v1` cannot serve this profile.

@@ -9,14 +9,20 @@ internal static class ChatGptOAuthTransport
     private const string Prefix = "CONFLUXOR_CHATGPT_OAUTH_";
     private static readonly Uri Discovery = new(ChatGptRegistration.Issuer + "/.well-known/openid-configuration");
 
-    internal static Func<Uri, HttpMessageHandler> Configure(Func<string, string?> setting)
+    internal static Func<Uri, HttpMessageHandler> Configure(Func<string, string?> setting,
+        Func<Uri, CancellationToken, byte[]>? revocationLists = null)
     {
         var root = setting(Prefix + "TRUST_ANCHOR_DER");
         var rootHash = setting(Prefix + "TRUST_ANCHOR_SHA256");
         var crl = setting(Prefix + "CRL_BUNDLE_PEM");
         var crlHash = setting(Prefix + "CRL_BUNDLE_SHA256");
         if (root is null && rootHash is null && crl is null && crlHash is null)
-            return NativeInferenceRoute.Transport;
+            return endpoint =>
+            {
+                var platform = NativeInferenceRoute.Transport(endpoint);
+                IssuerRevocationLists.Apply(platform.SslOptions, revocationLists);
+                return platform;
+            };
 
         var rootBytes = ReadPinned(root, rootHash, 32 * 1024);
         var crlBytes = ReadPinned(crl, crlHash, 8 * 1024 * 1024);
