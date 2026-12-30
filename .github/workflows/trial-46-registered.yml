@@ -1,0 +1,26 @@
+name: Trial 46 registered checks
+on:
+  push:
+    branches: [trial/46-registered]
+permissions:
+  contents: read
+jobs:
+  registered:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Run the registered suite
+        run: |
+          mkdir -m 0700 "$HOME/custody"
+          export CONFLUXOR_ENGINEERING_CUSTODY="$(cd "$HOME/custody" && pwd -P)"
+          python3 scripts/v1_additive.py v1-005-oauth-revocation-lists
