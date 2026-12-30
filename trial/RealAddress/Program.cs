@@ -5,6 +5,17 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using Confluxor.Worker.Inference;
 
+if (args is ["service"])
+{
+    // Reads the setting exactly as the product does, from this process's own environment.
+    Console.WriteLine($"setting in this process: {Environment.GetEnvironmentVariable("CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD") ?? "(absent)"}");
+    var list = ChatGptRegistration.ModelsEndpoint;
+    using var client = new HttpClient(ChatGptOAuthTransport.Configure(Environment.GetEnvironmentVariable)(list));
+    try { using var response = await client.GetAsync(list); Console.WriteLine($"RESULT model list: HTTP {(int)response.StatusCode}"); }
+    catch (HttpRequestException error) { Console.WriteLine($"RESULT model list: refused ({error.HttpRequestError})"); }
+    return;
+}
+
 var address = new Uri(ChatGptRegistration.Issuer + "/.well-known/openid-configuration");
 Console.WriteLine($"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture} .NET {Environment.Version} " +
     $"NetworkFramework={Environment.GetEnvironmentVariable("DOTNET_SYSTEM_NET_SECURITY_USENETWORKFRAMEWORK") ?? "unset"}");

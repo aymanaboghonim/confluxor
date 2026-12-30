@@ -1,0 +1,28 @@
+name: Trial 46 installed service
+on:
+  push:
+    branches: [trial/46-service]
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: brew list postgresql@17 >/dev/null 2>&1 || brew install postgresql@17
+      - name: Publish the Worker, the host and the probe
+        run: |
+          dotnet publish src/Confluxor.Worker -r osx-arm64 --self-contained -o "$RUNNER_TEMP/release"
+          dotnet publish tools/ConfluxorHost/projects/PortableEntryPoint.csproj -o "$RUNNER_TEMP/release/host"
+          dotnet publish trial/RealAddress -r osx-arm64 --self-contained -o "$RUNNER_TEMP/probe"
+      - run: bash trial/service.sh
