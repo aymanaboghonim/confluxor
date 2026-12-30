@@ -106,9 +106,17 @@ using (var pki = new Pki(true, now))
 
 // The real download, against a plain HTTP server on this computer.
 Check("a list is downloaded", (await Downloaded("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc"))?.Length == 3);
-Check("a redirect is not followed", await Downloaded("HTTP/1.1 302 Found\r\nLocation: http://lists.example.test/\r\nContent-Length: 0\r\n\r\n") is null);
+using (var other = new TcpListener(IPAddress.Loopback, 0))
+{
+    // A second server that would give a list, so only following the redirect could succeed.
+    other.Start();
+    var target = $"http://127.0.0.1:{((IPEndPoint)other.LocalEndpoint).Port}/b.crl";
+    Check("a redirect is not followed",
+        await Downloaded($"HTTP/1.1 302 Found\r\nLocation: {target}\r\nContent-Length: 0\r\n\r\n") is null && !other.Pending());
+}
 Check("a missing file is refused", await Downloaded("HTTP/1.1 404 Not Found\r\nContent-Length: 3\r\n\r\nabc") is null);
-Check("a list over the limit is refused", await Downloaded($"HTTP/1.1 200 OK\r\nContent-Length: {IssuerRevocationLists.MaximumBytes + 1}\r\n\r\nabc") is null);
+Check("a list over the limit is refused", await Downloaded($"HTTP/1.1 200 OK\r\nContent-Length: {IssuerRevocationLists.MaximumBytes + 1}\r\n\r\n" +
+    new string('a', IssuerRevocationLists.MaximumBytes + 1)) is null);
 var watch = System.Diagnostics.Stopwatch.StartNew();
 Check("a server that never finishes is cut off", await Downloaded("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\na", hold: true) is null && watch.Elapsed < TimeSpan.FromSeconds(5));
 
@@ -233,7 +241,8 @@ static async Task<byte[]?> Downloaded(string answer, bool hold = false)
         using var peer = await listener.AcceptTcpClientAsync();
         var stream = peer.GetStream();
         _ = await stream.ReadAsync(new byte[4096]);
-        await stream.WriteAsync(Encoding.ASCII.GetBytes(answer));
+        try { await stream.WriteAsync(Encoding.ASCII.GetBytes(answer)); }
+        catch (IOException) { return; } // The client gave up first.
         if (hold) try { await Task.Delay(Timeout.Infinite, done.Token); } catch (OperationCanceledException) { }
     });
     using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(1));

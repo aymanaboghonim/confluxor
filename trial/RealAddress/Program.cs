@@ -14,7 +14,12 @@ online.SslOptions.CertificateChainPolicy!.RevocationMode = X509RevocationMode.On
 await Try("earlier transport, online revocation", online);
 await Try("new transport", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(address));
 
-async Task Try(string name, SocketsHttpHandler handler, bool describe = false)
+// The model list uses another certificate authority. Without an account, any HTTP answer means the connection was accepted.
+var models = ChatGptRegistration.ModelsEndpoint;
+await Try("earlier transport, model list", NativeInferenceRoute.Transport(models), describe: true, target: models);
+await Try("new transport, model list", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(models), target: models);
+
+string name, SocketsHttpHandler handler, bool describe = false, Uri? target = null)
 {
     var decide = handler.SslOptions.RemoteCertificateValidationCallback;
     handler.SslOptions.RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
@@ -33,7 +38,7 @@ async Task Try(string name, SocketsHttpHandler handler, bool describe = false)
     using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
     try
     {
-        using var response = await client.GetAsync(address);
+        using var response = await client.GetAsync(target ?? address);
         Console.WriteLine($"RESULT {name}: HTTP {(int)response.StatusCode}");
     }
     catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
