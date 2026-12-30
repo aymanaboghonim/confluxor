@@ -1,0 +1,40 @@
+name: Trial 46 on macOS
+on:
+  push:
+    branches: [trial/46-macos-check]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Private folder for made-up credentials
+        run: |
+          mkdir -m 0700 "$HOME/custody"
+          echo "CONFLUXOR_ENGINEERING_CUSTODY=$(cd "$HOME/custody" && pwd -P)" >> "$GITHUB_ENV"
+      - run: dotnet build trial/RealAddress && dotnet build tests/independent/crypto/OAuthRevocationLists
+      - name: Public address, default TLS backend
+        if: always()
+        run: dotnet run --no-build --project trial/RealAddress
+      - name: Public address, Network.framework
+        if: always() && runner.os == 'macOS'
+        env: { DOTNET_SYSTEM_NET_SECURITY_USENETWORKFRAMEWORK: "1" }
+        run: dotnet run --no-build --project trial/RealAddress
+      - name: Checks, default TLS backend
+        if: always()
+        run: dotnet run --no-build --project tests/independent/crypto/OAuthRevocationLists
+      - name: Checks, Network.framework
+        if: always() && runner.os == 'macOS'
+        env: { DOTNET_SYSTEM_NET_SECURITY_USENETWORKFRAMEWORK: "1" }
+        run: dotnet run --no-build --project tests/independent/crypto/OAuthRevocationLists
