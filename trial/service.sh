@@ -5,6 +5,7 @@ export CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD=enabled
 rel="$RUNNER_TEMP/release"; probe="$RUNNER_TEMP/probe"
 echo "== shell"; "$probe/Confluxor.Workflows.Tests" service
 echo "== install and start, with the setting exported in this shell"
+dotnet "$rel/host/ConfluxorHost.dll" local prepare; echo "prepare exit $?"
 dotnet "$rel/host/ConfluxorHost.dll" local start; echo "start exit $?"
 label=org.confluxor.local.management; domain="gui/$(id -u)"
 plist="$(find "$HOME/.confluxor-local" -name "$label.plist" 2>/dev/null | head -1)"
