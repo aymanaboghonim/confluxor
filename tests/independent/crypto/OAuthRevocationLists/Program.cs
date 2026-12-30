@@ -17,6 +17,7 @@ const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 const string Host = "urn:uuid:00000000-0000-4000-8000-000000000001", Client = "oaiapp_synthetic";
 const string Scopes = "chatgpt.tokens.use.direct email offline_access openid profile resource.invoke";
 var passed = 0;
+var listRequests = 0;
 var now = DateTimeOffset.UtcNow;
 var route = new NativeInferenceRoute("synthetic", NativeInferenceRoute.ChatGpt, "fixture-model", "registered-oauth", 65536, 8192, 30);
 using var issuerKey = RSA.Create(2048);
@@ -30,11 +31,11 @@ foreach (var elliptic in new[] { false, true })
     Check($"{kind}: the plain platform transport still refuses the issuer", await Plain(pki) == HttpRequestError.SecureConnectionError);
 
     var signedIn = await SignIn(pki, "provider-login", pki.Lists());
-    Check($"{kind}: a first sign-in completes without any trust setting", signedIn is { Exit: 0, Requests: 2, Kept: false });
+    Check($"{kind}: a first sign-in completes without any pinned trust input", signedIn is { Exit: 0, Requests: 2, Kept: false });
     var again = await SignIn(pki, "provider-reauthorize", pki.Lists(), Prior(now.AddHours(1)));
     Check($"{kind}: an existing registration is reauthorized under the same client", again is { Exit: 0, Requests: 2, Kept: false, SameClient: true });
     var renewed = await SignIn(pki, "provider-refresh", pki.Lists(), Prior(now.AddSeconds(30)));
-    Check($"{kind}: a refresh completes without any trust setting", renewed is { Exit: 0, Requests: 1, Kept: false, SameClient: true });
+    Check($"{kind}: a refresh completes without any pinned trust input", renewed is { Exit: 0, Requests: 1, Kept: false, SameClient: true });
 }
 
 using (var pki = new Pki(true, now))
@@ -42,6 +43,23 @@ using (var pki = new Pki(true, now))
     var root = new Uri(Pki.RootList);
     var ca = new Uri(Pki.CaList);
     Dictionary<string, byte[]> With(Uri address, byte[] list) => new(pki.Lists()) { [address.AbsoluteUri] = list };
+
+    // Without the opt-in the earlier transport stands and no list is asked for, in sign-in, reauthorization or refresh.
+    var off = ChatGptOAuthTransport.Configure(Settings(null), (_, _) => throw new InvalidOperationException("Asked while off."));
+    Check("without the setting the certificate decision stays the platform's", new[] { ChatGptRegistration.TokenEndpoint,
+        ChatGptRegistration.KeysEndpoint, ChatGptRegistration.ModelsEndpoint }.All(endpoint =>
+        ((SocketsHttpHandler)off(endpoint)).SslOptions.RemoteCertificateValidationCallback is null));
+    foreach (var (action, held) in new[] { ("provider-login", default(ChatGptRegistration.Session)),
+        ("provider-reauthorize", Prior(now.AddHours(1))), ("provider-refresh", Prior(now.AddSeconds(30))) })
+    {
+        listRequests = 0;
+        var disabled = await SignIn(pki, action, pki.Lists(), held, download: false);
+        Check($"a disabled {action} is refused and makes no list request",
+            disabled is { Exit: 1, Requests: 0 } && disabled.Kept == (held is not null) && listRequests == 0);
+    }
+    foreach (var value in new[] { "", "1", "true", "Enabled", "enabled " })
+        Check($"the setting value '{value}' is rejected", Rejected(Settings(value)));
+    Check("the setting cannot be combined with a pinned profile", Rejected(Settings("enabled", "/synthetic/root.der")));
 
     // Each refusal happens before the authorization code leaves, and the saved credential stays byte for byte.
     await Refused("a revoked server certificate", pki, With(ca, pki.List(pki.Ca, revoked: pki.Leaf)));
@@ -130,6 +148,12 @@ void Check(string name, bool condition)
     Console.WriteLine("PASS " + name);
 }
 
+static bool Rejected(Func<string, string?> setting)
+{
+    try { ChatGptOAuthTransport.Configure(setting); return false; }
+    catch (InvalidOperationException error) { return error.Message.StartsWith("OAuth list download", StringComparison.Ordinal); }
+}
+
 static bool Throws(Action action)
 {
     try { action(); return false; }
@@ -138,6 +162,10 @@ static bool Throws(Action action)
 
 ChatGptRegistration.Session Prior(DateTimeOffset expires) => new(route.Id, route.Model, Host, Client, "synthetic-user",
     "synthetic-old-access", "synthetic-old-refresh", expires, Scopes.Split(' '));
+
+static Func<string, string?> Settings(string? download, string? anchor = null) => name =>
+    name == "CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD" ? download :
+    name == "CONFLUXOR_CHATGPT_OAUTH_TRUST_ANCHOR_DER" ? anchor : null;
 
 async Task Refused(string name, Pki pki, Dictionary<string, byte[]> lists, X509Certificate2? leaf = null, bool trust = true, bool hang = false)
 {
@@ -156,7 +184,7 @@ async Task<HttpRequestError?> Plain(Pki pki)
 
 async Task<Outcome> SignIn(Pki pki, string action, Dictionary<string, byte[]> lists, ChatGptRegistration.Session? prior = null,
     X509Certificate2? leaf = null, bool trust = true, HttpStatusCode exchange = HttpStatusCode.OK, bool foreignState = false,
-    bool hang = false, int downloads = int.MaxValue)
+    bool hang = false, int downloads = int.MaxValue, bool download = true)
 {
     var custody = Environment.GetEnvironmentVariable("CONFLUXOR_ENGINEERING_CUSTODY") ?? AppContext.BaseDirectory;
     var folder = Path.Combine(Path.GetFullPath(custody), "oauth-lists-" + Guid.NewGuid().ToString("N"));
@@ -180,8 +208,9 @@ async Task<Outcome> SignIn(Pki pki, string action, Dictionary<string, byte[]> li
         await using var server = new Issuer(pki, leaf ?? pki.Leaf, target => target.StartsWith("GET", StringComparison.Ordinal)
             ? (HttpStatusCode.OK, Keys()) : (exchange, Tokens(nonce)));
         // Only the trusted root and the network address differ from the shipped default.
-        var transport = ChatGptOAuthTransport.Configure(_ => null, (address, token) =>
+        var transport = ChatGptOAuthTransport.Configure(Settings(download ? "enabled" : null), (address, token) =>
         {
+            listRequests++;
             if (hang) { token.WaitHandle.WaitOne(TimeSpan.FromSeconds(15)); throw new OperationCanceledException(token); }
             return downloads-- > 0 && lists.TryGetValue(address.AbsoluteUri, out var list) ? list : throw new HttpRequestException("No list.");
         });

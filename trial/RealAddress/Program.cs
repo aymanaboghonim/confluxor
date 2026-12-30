@@ -12,12 +12,13 @@ await Try("earlier transport", NativeInferenceRoute.Transport(address), describe
 var online = NativeInferenceRoute.Transport(address);
 online.SslOptions.CertificateChainPolicy!.RevocationMode = X509RevocationMode.Online;
 await Try("earlier transport, online revocation", online);
-await Try("new transport", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(address));
+await Try("setting off", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(address));
+await Try("new transport", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(name => name == "CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD" ? "enabled" : null)(address));
 
 // The model list uses another certificate authority. Without an account, any HTTP answer means the connection was accepted.
 var models = ChatGptRegistration.ModelsEndpoint;
 await Try("earlier transport, model list", NativeInferenceRoute.Transport(models), describe: true, target: models);
-await Try("new transport, model list", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(_ => null)(models), target: models);
+await Try("new transport, model list", (SocketsHttpHandler)ChatGptOAuthTransport.Configure(name => name == "CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD" ? "enabled" : null)(models), target: models);
 
 async Task Try(string name, SocketsHttpHandler handler, bool describe = false, Uri? target = null)
 {

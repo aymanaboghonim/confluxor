@@ -16,8 +16,12 @@ internal static class ChatGptOAuthTransport
         var rootHash = setting(Prefix + "TRUST_ANCHOR_SHA256");
         var crl = setting(Prefix + "CRL_BUNDLE_PEM");
         var crlHash = setting(Prefix + "CRL_BUNDLE_SHA256");
+        var download = setting(Prefix + "CRL_DOWNLOAD");
+        if (download is not null &&
+            (download != "enabled" || root is not null || rootHash is not null || crl is not null || crlHash is not null))
+            throw new InvalidOperationException("OAuth list download accepts only 'enabled', without a pinned trust profile.");
         if (root is null && rootHash is null && crl is null && crlHash is null)
-            return endpoint =>
+            return download is null ? NativeInferenceRoute.Transport : endpoint =>
             {
                 var platform = NativeInferenceRoute.Transport(endpoint);
                 IssuerRevocationLists.Apply(platform.SslOptions, revocationLists);

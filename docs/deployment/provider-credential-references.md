@@ -46,8 +46,19 @@ This command tests file custody and cryptographic identity under the provider ep
 The native macOS chain evaluator may return unknown revocation status for a
 CRL-only issuer even when ordinary TLS succeeds. On Linux, the offline revocation
 mode of this transport leaves it unknown for every issuer without a cached list.
-The default transport then answers revocation itself and needs no setting. When
-every other platform check passed and only revocation is unknown, the Worker
+The default transport stays fail-closed and makes no outbound list request.
+
+An installation can let the Worker answer revocation itself. This adds outbound
+HTTP traffic to the certificate issuer, so it is off until the operator selects
+it for the OAuth credential commands:
+
+```sh
+export CONFLUXOR_CHATGPT_OAUTH_CRL_DOWNLOAD=enabled
+```
+
+Any other value is rejected, and so is combining it with the pinned profile
+below. When it is enabled, and every other platform check passed and only
+revocation is unknown, the Worker
 downloads the list that each certificate below the root names, over plain HTTP on port 80, and checks the
 issuer's signature, the dates, the scope and the serial number. All other
 platform refusals stand.
