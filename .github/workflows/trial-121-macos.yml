@@ -1,0 +1,41 @@
+name: Trial 121 macOS checks
+on:
+  push:
+    branches: [trial/121-macos-check]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: brew list postgresql@17 >/dev/null 2>&1 || brew install postgresql@17
+      - name: Checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          umask 077
+          custody="$(pwd -P)"; chmod 0700 "$custody"
+          export CONFLUXOR_ENGINEERING_CUSTODY="$custody"
+          d=tests/independent/distribution
+          run() { name="$1"; shift; echo "::group::$name"; "$@"; code=$?; echo "::endgroup::"; echo "SUMMARY $name exit $code"; }
+          run revocation-download dotnet run --project $d/MacLocalRevocationDownload
+          mkdir -p "$custody/eng-parent"
+          run engineering dotnet run --project $d/MacLocalEngineering -- "$custody/eng-parent"
+          run named-profiles dotnet run --project $d/MacLocalNamedProfiles -- "$custody/profiles-fixture"
+          mkdir -p "$custody/setup-parent"
+          run setup-offline dotnet run --project $d/MacLocalSetup -- "$custody/setup-parent" --offline
+          run oauth-lists dotnet run --project tests/independent/crypto/OAuthRevocationLists
+          git checkout -q 316a36992cea314cfa65c801ac43e7c0c3fc192f -- tools/ConfluxorHost/MacLocalInstallation.cs || echo "SUMMARY revert failed"
+          run revocation-download-without-product-change dotnet run --project $d/MacLocalRevocationDownload
