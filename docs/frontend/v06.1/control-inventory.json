@@ -3821,7 +3821,7 @@
       "id": "c3b1fb37b8d5-1",
       "component": "SignInActions",
       "source": "pages/provider-sign-in.tsx",
-      "line": 73,
+      "line": 78,
       "element": "button",
       "labelHint": "<button type=\"button\" disabled={effect.busy} onClick={() => submit('cancel', status)}>",
       "capabilityIds": [
@@ -3836,7 +3836,7 @@
       "id": "450eeba86068-1",
       "component": "SignInActions",
       "source": "pages/provider-sign-in.tsx",
-      "line": 75,
+      "line": 80,
       "element": "button",
       "labelHint": "<button type=\"button\" className={confirmFirst ? undefined : 'primary'} disabled={effect.busy} onClick={() => submit('start', status)}>",
       "capabilityIds": [
@@ -3851,7 +3851,7 @@
       "id": "0aac9c49ebda-1",
       "component": "SignInActions",
       "source": "pages/provider-sign-in.tsx",
-      "line": 77,
+      "line": 82,
       "element": "button",
       "labelHint": "<button type=\"button\" className={confirmFirst ? 'primary' : undefined} disabled={effect.busy} onClick={() => submit('confirm', status)}>",
       "capabilityIds": [
@@ -3866,7 +3866,7 @@
       "id": "2437773a7a8e-1",
       "component": "SignInActions",
       "source": "pages/provider-sign-in.tsx",
-      "line": 80,
+      "line": 85,
       "element": "Confirm",
       "labelHint": "<Confirm key={status.revision} label=\"Sign out\" disabled={effect.busy} action={() => submit('sign-out', status)}>",
       "capabilityIds": [
@@ -3881,7 +3881,7 @@
       "id": "6ee2d9a43ec3-1",
       "component": "ProviderSignIn",
       "source": "pages/provider-sign-in.tsx",
-      "line": 93,
+      "line": 101,
       "element": "Refresh",
       "labelHint": "<Refresh query={view}>",
       "capabilityIds": [

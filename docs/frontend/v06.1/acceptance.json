@@ -2101,6 +2101,7 @@
           "tests/provider-sign-in.unit.tsx :: shows confirmation-needed and only the actions that fit it",
           "tests/provider-sign-in.unit.tsx :: shows sign-in-needed and only the actions that fit it",
           "tests/provider-sign-in.unit.tsx :: shows signing-out and only the actions that fit it",
+          "tests/provider-sign-in.unit.tsx :: does not offer the subscription before the sender is activated",
           "tests/provider-sign-in.unit.tsx :: shows the status without any action to a reader",
           "tests/provider-sign-in.unit.tsx :: starts a sign-in with a new operation and the revision on screen, then cancels that sign-in",
           "tests/provider-sign-in.unit.tsx :: shows an open confirmation as such, without another request, and then its result",
@@ -2135,7 +2136,8 @@
           "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 16",
           "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 17",
           "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 18",
-          "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 19"
+          "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 19",
+          "tests/provider-sign-in.unit.tsx :: rejects an unverifiable status 20"
         ]
       },
       "focusedEvidence": [
