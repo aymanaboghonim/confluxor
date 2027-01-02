@@ -148,10 +148,10 @@ function LocalWorkspace({ user, expired, accountBacked, openEngineering }: {
           {state.projectsNotFound && <p>Project setup could not be read. Your access may have changed, or this start may not include
             project setup. Select Check setup again. If this stays, ask whoever started this installation to check how it was started.</p>}
           {state.hasProject !== undefined && <p>Next step: {state.hasProject ? 'set up engineering execution' : 'create a project'}.</p>}
-          <FirstLimits workspace={state.workspace}/>
           <PracticeSetup workspace={state.workspace} project={state.projectId}>
             <button type="button" onClick={reload}>Check setup again</button>
           </PracticeSetup>
+          <FirstLimits workspace={state.workspace}/>
         </>}</Panel>}
     {state.hasProject === false && <Suspense fallback={<Feedback pending/>}><FirstProject secret={user.secret} lifetime={user.life.signal}
       workspace={state.workspace} principal={user.principal!} administrator={state.administrator === true}
