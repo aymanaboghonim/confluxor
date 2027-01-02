@@ -93,3 +93,18 @@ python3 -I -B governance/release_completeness.py assemble \
 5. Use the printed receipt hashes for the corresponding packet receiptSha256 fields and the final digest for top-level testCompletenessSha256 in packet.json. Both independent signers must check discovery against the candidate, inspect the original outputs including the seven private rebinds, verify all mappings and sign the same packet before running the existing release command. Never upload pilot evidence. Only the authenticated release check returns verifiedTestCases. Inventory and assembly cannot authorise publication.
 
 Static discovery reads committed files and common Python, .NET and JavaScript/TypeScript declarations. Runtime-generated cases and custom harnesses require runner enumeration and independent reconciliation. Missing runner exports block release. A file-level match alone cannot establish how many cases a custom runner should emit.
+
+### Protected merge transition (#113)
+
+If a previously monitored test merge disappears while GitHub still reports an open PR,
+first supersede the temporary head success. Only a fresh confirmation that GitHub
+merged the same PR, author, target and head can finish this transition normally.
+An unavailable or unconfirmed result fails closed. No approval is reissued.
+For a monitor failure, check the exception class in the trusted workflow and verify
+the latest head result. Never publish API bodies or credentials in diagnostics.
+
+If the target advances or GitHub reports a closed PR, the same retirement happens
+before reconciliation. Three bounded reads allow GitHub to finish updating the PR.
+The final merge must have the approved base and head as ordered parents and the
+tested tree. A changed or unverifiable result fails closed. No polling during this
+confirmation issues or renews a successful check.
