@@ -447,8 +447,38 @@ class MergeWindowTests(unittest.TestCase):
         for changes, expected in [({}, True), ({"merged": False}, False), ({"state": "open"}, False),
                                   ({"id": 112}, False), ({"head": {"sha": BASE}}, False),
                                   ({"base": pull("main")["base"]}, False)]:
-            with patch.object(gate, "api", return_value=dict(merged, **changes)):
+            commit = dict(sha=MERGE, parents=[dict(sha=BASE), dict(sha=HEAD)], tree=dict(sha=TRUSTED))
+
+            def response(path, token):
+                return dict(merged, **changes) if path.endswith("pulls/7") else commit
+
+            with patch.object(gate, "api", response), patch.object(gate.time, "sleep"):
                 self.assertIs(gate.merged_after_transition(REPO, RID, 7, "r", self.snapshot), expected)
+
+    def test_retired_window_requires_the_exact_parents_and_tested_tree(self):
+        final = "e" * 40
+        verified = dict(sha=MERGE, tree=dict(sha=TRUSTED))
+        merged = dict(pull(), state="closed", merged=True, merge_commit_sha=final)
+        for parents, tree, valid in [([BASE, HEAD], TRUSTED, True), ([HEAD, BASE], TRUSTED, False),
+                                     ([BASE, HEAD], HEAD, False), ([BASE], TRUSTED, False)]:
+            actual = dict(sha=final, parents=[dict(sha=x) for x in parents], tree=dict(sha=tree))
+            with patch.object(gate, "api", side_effect=[pull(), merged, actual, verified]), patch.object(gate.time, "sleep"):
+                self.assertIs(gate.merged_after_transition(REPO, RID, 7, "r", self.snapshot), valid)
+
+    def test_advanced_base_retires_pass_then_checks_actual_merge(self):
+        for confirmed in (True, False):
+            self.current = pull()
+            self.writes.clear()
+            with patch.object(gate, "merged_after_transition", return_value=confirmed) as recheck:
+                def advance():
+                    self.current["base"]["sha"] = TRUSTED
+                if confirmed:
+                    self.monitor(advance)
+                else:
+                    with self.assertRaises(ValueError):
+                        self.monitor(advance)
+                recheck.assert_called_once()
+                self.assertEqual(self.writes, ["success", "failure"])
 
     def test_reader_failure_closes_window(self):
         with self.assertRaises(gate.URLError):

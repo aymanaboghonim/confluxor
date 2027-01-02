@@ -121,7 +121,7 @@ def trigger_pull_request(event, event_name, repo_id):
 
 def assert_trusted_main(prefix, reader):
     if api(f"{prefix}/git/ref/heads/main", reader)["object"]["sha"] != os.environ["GITHUB_SHA"]:
-        raise ValueError("trusted main advanced; reevaluate from current main")
+        raise MergeTransition("trusted main advanced; reevaluate from current main")
 
 
 def await_merge_snapshot(pr_path, reader, repo_id, number):
@@ -401,21 +401,37 @@ class MergeTransition(ValueError):
 
 def merged_after_transition(repository, repo_id, number, reader, snapshot):
     # Called only after the temporary pass has been retired. Never retry a grant.
-    pr = api(f"/repos/{repository}/pulls/{number}", reader)
-    return (pr["state"] == "closed" and pr.get("merged") is True
-            and pr["number"] == number and pr["base"]["repo"]["id"] == repo_id
-            and (pr["id"], pr["base"]["ref"], pr["head"]["sha"], pr["user"]["id"])
-            == (snapshot[0], snapshot[1], snapshot[3], snapshot[5]))
+    prefix = f"/repos/{repository}"
+    identity, target, base, head, tested, author = snapshot
+    for attempt in range(3):
+        if attempt:
+            time.sleep(2)
+        pr = api(f"{prefix}/pulls/{number}", reader)
+        if (pr["number"] != number or pr["base"]["repo"]["id"] != repo_id
+                or (pr["id"], pr["base"]["ref"], pr["head"]["sha"], pr["user"]["id"])
+                != (identity, target, head, author)):
+            return False
+        if pr["state"] == "closed" and pr.get("merged") is True:
+            merged = pr["merge_commit_sha"]
+            if not isinstance(merged, str) or not OID.fullmatch(merged):
+                return False
+            actual = api(f"{prefix}/git/commits/{merged}", reader)
+            if actual["sha"] != merged or [p["sha"] for p in actual["parents"]] != [base, head]:
+                return False
+            expected = actual if tested == merged else api(f"{prefix}/git/commits/{tested}", reader)
+            return (expected["sha"] == tested and bool(OID.fullmatch(expected["tree"]["sha"]))
+                    and actual["tree"]["sha"] == expected["tree"]["sha"])
+    return False
 
 
 def live_window(repository, repo_id, number, reader, operators, snapshot, window):
     """Revalidate authority. Only the synthetic merge ID may vary."""
     prefix = f"/repos/{repository}"
-    assert_trusted_main(prefix, reader)
     pr = api(f"{prefix}/pulls/{number}", reader)
-    if pr.get("state") == "closed" and pr.get("merged") is True:
-        return None
-    if pr["state"] == "open" and (pr["mergeable"] is not True or not pr["merge_commit_sha"]):
+    if pr["state"] == "closed" or pr["base"]["sha"] != snapshot[2]:
+        raise MergeTransition("pull closed or target advanced")
+    assert_trusted_main(prefix, reader)
+    if pr["mergeable"] is not True or not pr["merge_commit_sha"]:
         raise MergeTransition("test merge became unavailable during monitoring")
     current = pull_snapshot(pr, repo_id, number)
     if current[:4] != snapshot[:4] or current[5] != snapshot[5]:
@@ -475,7 +491,8 @@ def merge_window(repository, repo_id, number, reader, publisher, operators, snap
             current = live_window(repository, repo_id, number, reader, operators, current, window)
             if current is None:
                 break
-    except MergeTransition:
+    except MergeTransition as event:
+        print("Retiring temporary approval:", str(event), file=sys.stderr)
         transition = True
     except WindowExpired:
         pass

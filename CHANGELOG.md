@@ -1,5 +1,7 @@
 # Changelog
 
+- Verify the final merge parents and tree after the protected check retires when a target advances (#113).
+
 - Retire temporary checks before confirming a disappearing GitHub test merge (#113).
 
 - Adopt Confluxor Public License 1.1 and the revised CLA 1.1 package (Issue #59): permit compliant customer-directed AI inference including Claude, without granting excluded providers independent reuse or training rights. Document the owner-directed internal review, privacy assessment, private signing procedure and mandatory pre-merge rights verification. External legal review was waived, not certified; actual CLA enforcement and release qualification remain open.

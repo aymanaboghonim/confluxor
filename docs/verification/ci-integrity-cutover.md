@@ -102,3 +102,9 @@ merged the same PR, author, target and head can finish this transition normally.
 An unavailable or unconfirmed result fails closed. No approval is reissued.
 For a monitor failure, check the exception class in the trusted workflow and verify
 the latest head result. Never publish API bodies or credentials in diagnostics.
+
+If the target advances or GitHub reports a closed PR, the same retirement happens
+before reconciliation. Three bounded reads allow GitHub to finish updating the PR.
+The final merge must have the approved base and head as ordered parents and the
+tested tree. A changed or unverifiable result fails closed. No polling during this
+confirmation issues or renews a successful check.
