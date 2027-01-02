@@ -151,7 +151,7 @@ function LocalWorkspace({ user, expired, accountBacked, openEngineering }: {
           <PracticeSetup workspace={state.workspace} project={state.projectId}>
             <button type="button" onClick={reload}>Check setup again</button>
           </PracticeSetup>
-          <FirstLimits workspace={state.workspace}/>
+          <FirstLimits workspace={state.workspace} lifetime={user.life.signal}/>
         </>}</Panel>}
     {state.hasProject === false && <Suspense fallback={<Feedback pending/>}><FirstProject secret={user.secret} lifetime={user.life.signal}
       workspace={state.workspace} principal={user.principal!} administrator={state.administrator === true}

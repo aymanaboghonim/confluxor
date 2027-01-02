@@ -14,31 +14,40 @@ const inputs = [
   ['Builds at the same time', 'Enter 1 to 32', /^([1-9]|[12]\d|3[0-2])$/],
 ] as const;
 
-// Kept outside the form, so that a reload of the page content cannot start a second request.
-let request: Promise<unknown> | undefined;
+// Open and saved requests of each signed-in session, by workspace. Kept outside the form, so that a reload of the page
+// content cannot start a second request. Another workspace or a new session gets a new form without one.
+type Requests = Map<string, Promise<unknown>>;
+const sessions = new WeakMap<AbortSignal, { id: number; requests: Requests }>();
+let count = 0;
 
-export function FirstLimits({ workspace }: { workspace: string }) {
+export function FirstLimits({ workspace, lifetime }: { workspace: string; lifetime: AbortSignal }) {
+  let session = sessions.get(lifetime);
+  if (!session) sessions.set(lifetime, session = { id: ++count, requests: new Map() });
+  return <LimitsForm key={session.id + workspace} workspace={workspace} requests={session.requests}/>;
+}
+
+function LimitsForm({ workspace, requests }: { workspace: string; requests: Requests }) {
   const [values, setValues] = useState(['', '', '']);
-  const [state, setState] = useState<'invalid' | 'asking' | 'saved' | 'refused' | undefined>(request && 'asking');
+  const [state, setState] = useState<'invalid' | 'asking' | 'saved' | 'refused' | undefined>(requests.has(workspace) ? 'asking' : undefined);
   const errors = inputs.map(([, hint, valid], index) => valid.test(values[index]!) ? undefined : hint);
   async function follow() {
     try {
-      await request;
+      await requests.get(workspace);
       setState('saved');
     } catch {
-      request = undefined;
+      requests.delete(workspace);
       setState('refused');
     }
   }
-  useEffect(() => { if (request) void follow(); }, []);
+  useEffect(() => { if (requests.has(workspace)) void follow(); }, []);
   function save(event: FormEvent) {
     event.preventDefault();
-    if (request) return;
+    if (requests.has(workspace)) return;
     if (errors.some(Boolean)) return setState('invalid');
     setState('asking');
-    request = (async () => native()!.postMessage({
+    requests.set(workspace, (async () => native()!.postMessage({
       version: 1, workspace, memberUsd: values[0]!, outputTokens: +values[1]!, concurrentBuilds: +values[2]!,
-    }))();
+    }))());
     void follow();
   }
   if (state === 'saved') return <p role="status">Limits saved.</p>;

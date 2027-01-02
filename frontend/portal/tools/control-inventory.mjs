@@ -9,7 +9,7 @@ const inventory = new URL('../../../docs/frontend/v06.1/acceptance.json', import
 const interactive = new Set(['a','input','select','textarea','button','Link','Confirm','Refresh','summary']);
 const bindings = {
   LocalWorkspace:['auth.session','workspace.personal-setup','local.exception-history'],
-  PracticeSetup:['workspace.personal-setup'], FirstLimits:['workspace.personal-setup'], Box:['workspace.personal-setup'], Level:['workspace.personal-setup'], Pager:['navigation.shared'],
+  PracticeSetup:['workspace.personal-setup'], LimitsForm:['workspace.first-limits'], Box:['workspace.personal-setup'], Level:['workspace.personal-setup'], Pager:['navigation.shared'],
   ChoicePages:['engineer.intent-record'], EngineeringIntent:['engineer.intent-record'], IntentForm:['engineer.intent-record'],
   IntentBuild:['engineer.intent-build'], ExceptionHistory:['local.exception-history'],
   Projects:['workspace.projects'], CreateProject:['workspace.projects'], ProjectMembers:['workspace.project-members'],

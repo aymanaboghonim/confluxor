@@ -2324,32 +2324,32 @@
       "verification": "control-level execution pending"
     },
     {
-      "id": "26c7e3bb9809-1",
-      "component": "FirstLimits",
+      "id": "07c42f15fd1e-1",
+      "component": "LimitsForm",
       "source": "pages/first-limits.tsx",
-      "line": 49,
+      "line": 58,
       "element": "input",
       "labelHint": "<input placeholder={hint} value={values[index]} onChange={event => setValues(values.with(index, event.target.value.trim()))}/>",
       "capabilityIds": [
-        "workspace.personal-setup"
+        "workspace.first-limits"
       ],
       "authoredScenarios": [
-        "personal-setup.unit.tsx; auth.unit.ts; test_integrated_personal_workspace_bootstrap"
+        "first-limits.unit.tsx"
       ],
       "verification": "control-level execution pending"
     },
     {
-      "id": "46311ce9303c-1",
-      "component": "FirstLimits",
+      "id": "641659ac4eac-1",
+      "component": "LimitsForm",
       "source": "pages/first-limits.tsx",
-      "line": 51,
+      "line": 60,
       "element": "button",
       "labelHint": "<button type=\"submit\">",
       "capabilityIds": [
-        "workspace.personal-setup"
+        "workspace.first-limits"
       ],
       "authoredScenarios": [
-        "personal-setup.unit.tsx; auth.unit.ts; test_integrated_personal_workspace_bootstrap"
+        "first-limits.unit.tsx"
       ],
       "verification": "control-level execution pending"
     },

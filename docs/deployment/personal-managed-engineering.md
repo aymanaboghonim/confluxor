@@ -293,10 +293,13 @@ save:
   `LocalComputeSlots` accounts, where a provider needs them, are not asked for.
 
 The page writes no file and starts nothing. The window must check the values
-again, confirm them natively, and write and pin `provisioning.json`. It refuses
+again, confirm them natively, and write and pin `provisioning.json`. The page
+keeps an open or saved request for its workspace and signed-in session only, so
+another workspace or a new session can send its own. The window therefore refuses
 a second request while one is open, resolves the message only when the limits
 are saved and rejects it in every other case. Once limits exist, it no longer
-provides the handler.
+provides the handler. When the session ends while its confirmation is open, it
+closes the confirmation and rejects the message.
 
 The page does not know the catalog, so the window must reject limits that the
 Worker would refuse: too few tokens or Builds for the catalog (parallel authors
