@@ -131,6 +131,15 @@ it('sends no second request when the page content is read again', async () => {
   expect(postMessage).toHaveBeenCalledOnce();
 });
 
+it('says that the limits are saved when the window stops offering them first', async () => {
+  const handlers = { confluxorLimits: { postMessage: vi.fn(async () => {
+    Reflect.deleteProperty((window as unknown as { webkit: { messageHandlers: object } }).webkit.messageHandlers, 'confluxorLimits');
+  }) } };
+  open(handlers);
+  fireEvent.click(await fill('5', '200000', '1'));
+  await screen.findByText('Limits saved.');
+});
+
 it('can try again when the window fails at once', async () => {
   const postMessage = offer().mockImplementation(() => { throw new Error('closed'); });
   open({ confluxorLimits: { postMessage } });

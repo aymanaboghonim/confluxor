@@ -41,14 +41,14 @@ export function FirstLimits({ workspace }: { workspace: string }) {
     }))();
     void follow();
   }
-  if (!native()) return null;
   if (state === 'saved') return <p role="status">Limits saved.</p>;
+  if (!native()) return null;
   return <form noValidate onSubmit={save}><fieldset className="stack form" disabled={state === 'asking'}>
     <p>Spending and compute limits. Saving starts nothing.</p>
     {inputs.map(([label, hint], index) => <Field key={label} label={label} error={errors[index]} force={state === 'invalid'}>
       <input placeholder={hint} value={values[index]} onChange={event => setValues(values.with(index, event.target.value.trim()))}/>
     </Field>)}
-    <button type="submit">Save limits</button>
+    <div className="actions"><button type="submit">Save limits</button></div>
     {state === 'refused' && <p role="alert">Limits were not saved.</p>}
   </fieldset></form>;
 }

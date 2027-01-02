@@ -301,7 +301,7 @@ provides the handler.
 The page does not know the catalog, so the window must reject limits that the
 Worker would refuse: too few tokens or Builds for the catalog (parallel authors
 need 2 Builds), `0` USD or less than the route's maximum with a metered
-provider, and more than `0` USD when every provider is local.
+route, and more than `0` USD when every provider is local.
 No window provides this handler yet.
 
 ### Closed pre-submit selection
