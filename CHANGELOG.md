@@ -66,6 +66,9 @@
 - Add a macOS runtime uninstaller and stop this installation's running services before an upgrade replaces its files (refs #43). A database that belongs to another installation is left running.
 - macOS: the runtime package installs `Confluxor.app`, which opens the local portal window. Installing an older version replaces the app as well.
 - A portal practice run now finds the command line client that the macOS package installs, and asks for it before setup when it is missing (refs #42).
+- Verify the final merge parents and tree after the protected check retires when a target advances (#113).
+
+- Retire temporary checks before confirming a disappearing GitHub test merge (#113).
 
 - Adopt Confluxor Public License 1.1 and the revised CLA 1.1 package (Issue #59): permit compliant customer-directed AI inference including Claude, without granting excluded providers independent reuse or training rights. Document the owner-directed internal review, privacy assessment, private signing procedure and mandatory pre-merge rights verification. External legal review was waived, not certified; actual CLA enforcement and release qualification remain open.
 
