@@ -1,5 +1,7 @@
 # Changelog
 
+- The personal workspace page can ask the owner for the first spending and compute limits and hand them to the native window (refs #45). No window offers it yet.
+
 - Require the native AT09 assertion on Apple Silicon and retain Intel diagnostics on the nightly schedule (#7).
 
 - Answer "in progress" for a Build that another worker continues. `execute` returned 422 when

@@ -274,6 +274,28 @@ grants="$engineering/installation-grants.json"
 "$worker" installation-grants status "$grants" "$owner"
 ```
 
+### First limits from the portal
+
+In the native window, the personal workspace page can ask the owner for the
+first limits before any engineering setup exists. It shows the form only when
+the window provides a `confluxorLimits` message handler, and sends it once per
+save:
+
+```json
+{ "version": 1, "workspace": "<workspace ID>", "memberUsd": "25.50", "outputTokens": 200000, "concurrentBuilds": 1 }
+```
+
+- `memberUsd` is text with up to six decimal places, for `memberUsd` and the
+  metered USD accounts. `0` allows no paid use.
+- `outputTokens` (1 to 100000000) and `concurrentBuilds` (1 to 32) are for the
+  global and provider `OutputTokens` and `ConcurrentExecutions` accounts.
+
+The page writes no file and starts nothing. The window must check the values
+again, confirm them natively, and write and pin `provisioning.json`. It answers
+when the limits are saved and rejects the message when they are not, for
+example when the selected catalog needs more than the entered tokens or Builds.
+No window provides this handler yet.
+
 ### Closed pre-submit selection
 
 For an installation using the pinned native HTTPS bridge, set
