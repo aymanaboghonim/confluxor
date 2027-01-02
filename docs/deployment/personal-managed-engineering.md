@@ -285,15 +285,23 @@ save:
 { "version": 1, "workspace": "<workspace ID>", "memberUsd": "25.50", "outputTokens": 200000, "concurrentBuilds": 1 }
 ```
 
-- `memberUsd` is text with up to six decimal places, for `memberUsd` and the
-  metered USD accounts. `0` allows no paid use.
+- `memberUsd` is text with up to six decimal places. The file needs the same
+  amount as a JSON number, written from a decimal and not a floating-point
+  value. It is the limit for `memberUsd` and the metered USD accounts.
 - `outputTokens` (1 to 100000000) and `concurrentBuilds` (1 to 32) are for the
   global and provider `OutputTokens` and `ConcurrentExecutions` accounts.
+  `LocalComputeSlots` accounts, where a provider needs them, are not asked for.
 
 The page writes no file and starts nothing. The window must check the values
-again, confirm them natively, and write and pin `provisioning.json`. It answers
-when the limits are saved and rejects the message when they are not, for
-example when the selected catalog needs more than the entered tokens or Builds.
+again, confirm them natively, and write and pin `provisioning.json`. It refuses
+a second request while one is open, resolves the message only when the limits
+are saved and rejects it in every other case. Once limits exist, it no longer
+provides the handler.
+
+The page does not know the catalog, so the window must reject limits that the
+Worker would refuse: too few tokens or Builds for the catalog (parallel authors
+need 2 Builds), `0` USD or less than the route's maximum with a metered
+provider, and more than `0` USD when every provider is local.
 No window provides this handler yet.
 
 ### Closed pre-submit selection

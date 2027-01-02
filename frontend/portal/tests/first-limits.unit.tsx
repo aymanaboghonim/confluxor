@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url":"https://127.0.0.1:44777/"}
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
-import { App } from '../src/app';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const identity = '/api/v1/local-identity';
 const actor = '30000000-0000-0000-0000-000000000001';
 const workspace = '30000000-0000-0000-0000-000000000002';
+
+let App: typeof import('../src/app').App;
+// The page keeps an open request for as long as the window lives, so each case starts a new one.
+beforeEach(async () => { vi.resetModules(); ({ App } = await import('../src/app')); });
 
 function open(handlers: object, engineering = false) {
   Object.defineProperty(window, 'webkit', { configurable: true, value: { messageHandlers: { ...handlers, confluxorAccount: {
@@ -68,6 +71,14 @@ it('accepts a spending limit of zero', async () => {
   expect(postMessage).toHaveBeenCalledExactlyOnceWith({ version: 1, workspace, memberUsd: '0', outputTokens: 1, concurrentBuilds: 1 });
 });
 
+it.each([['10000000', '10'], ['99999999', '19'], ['99999999', '29'], ['9', '30']])('accepts %s tokens and %s Builds', async (tokens, builds) => {
+  const postMessage = offer();
+  open({ confluxorLimits: { postMessage } });
+  fireEvent.click(await fill(' 5 ', tokens, builds));
+  await screen.findByText('Limits saved.');
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ version: 1, workspace, memberUsd: '5', outputTokens: +tokens, concurrentBuilds: +builds });
+});
+
 it('fills in nothing for the owner', async () => {
   open({ confluxorLimits: { postMessage: offer() } });
   await screen.findByRole('button', { name: 'Save limits' });
@@ -76,7 +87,7 @@ it('fills in nothing for the owner', async () => {
 
 it.each([
   ['', '200000', '1'], ['-1', '200000', '1'], ['1e3', '200000', '1'], ['1,5', '200000', '1'], ['01', '200000', '1'],
-  ['1.1234567', '200000', '1'], ['1000000000000', '200000', '1'], [' 5', '200000', '1'], ['٥', '200000', '1'],
+  ['1.1234567', '200000', '1'], ['1000000000000', '200000', '1'], ['5.', '200000', '1'], ['٥', '200000', '1'],
   ['5', '', '1'], ['5', '0', '1'], ['5', '1.5', '1'], ['5', '100000001', '1'], ['5', '2e5', '1'],
   ['5', '200000', ''], ['5', '200000', '0'], ['5', '200000', '33'], ['5', '200000', '1.5'],
 ])('sends nothing for "%s" USD, "%s" tokens and "%s" Builds', async (usd, tokens, builds) => {
@@ -84,7 +95,7 @@ it.each([
   open({ confluxorLimits: { postMessage } });
   const save = await fill(usd, tokens, builds);
   fireEvent.click(save);
-  fireEvent.submit(save.form!);
+  expect(fireEvent.submit(save.form!)).toBe(false);
   expect(postMessage).not.toHaveBeenCalled();
   expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
 });
@@ -100,6 +111,33 @@ it('cannot send twice while the window asks or after it saved', async () => {
   await screen.findByText('Limits saved.');
   expect(screen.queryByRole('button', { name: 'Save limits' })).toBeNull();
   expect(postMessage).toHaveBeenCalledOnce();
+});
+
+it('sends no second request when the page content is read again', async () => {
+  let finish!: (value: unknown) => void;
+  const postMessage = offer().mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  open({ confluxorLimits: { postMessage } });
+  const first = await fill('5', '200000', '1');
+  fireEvent.click(first);
+  fireEvent.click(screen.getByRole('button', { name: 'Check setup again' }));
+  const again = await fill('1', '1', '1');
+  expect(again).not.toBe(first);
+  expect((again.closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
+  fireEvent.submit(again.form!);
+  finish(true);
+  await screen.findByText('Limits saved.');
+  fireEvent.click(screen.getByRole('button', { name: 'Check setup again' }));
+  await screen.findByText('Limits saved.');
+  expect(postMessage).toHaveBeenCalledOnce();
+});
+
+it('can try again when the window fails at once', async () => {
+  const postMessage = offer().mockImplementation(() => { throw new Error('closed'); });
+  open({ confluxorLimits: { postMessage } });
+  const save = await fill('5', '200000', '1');
+  fireEvent.click(save);
+  await screen.findByText('Limits were not saved.');
+  expect((save.closest('fieldset') as HTMLFieldSetElement).disabled).toBe(false);
 });
 
 it('says that nothing was saved when the window refuses, and keeps the entries', async () => {

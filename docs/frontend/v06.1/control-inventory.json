@@ -2324,12 +2324,12 @@
       "verification": "control-level execution pending"
     },
     {
-      "id": "9dce7a31dd15-1",
+      "id": "26c7e3bb9809-1",
       "component": "FirstLimits",
       "source": "pages/first-limits.tsx",
-      "line": 34,
+      "line": 49,
       "element": "input",
-      "labelHint": "<input placeholder={hint} value={values[index]} onChange={event => setValues(values.with(index, event.target.value))}/>",
+      "labelHint": "<input placeholder={hint} value={values[index]} onChange={event => setValues(values.with(index, event.target.value.trim()))}/>",
       "capabilityIds": [
         "workspace.personal-setup"
       ],
@@ -2339,12 +2339,12 @@
       "verification": "control-level execution pending"
     },
     {
-      "id": "fcad1604bb23-1",
+      "id": "46311ce9303c-1",
       "component": "FirstLimits",
       "source": "pages/first-limits.tsx",
-      "line": 36,
+      "line": 51,
       "element": "button",
-      "labelHint": "<button type=\"submit\" disabled={state === 'asking'}>",
+      "labelHint": "<button type=\"submit\">",
       "capabilityIds": [
         "workspace.personal-setup"
       ],
