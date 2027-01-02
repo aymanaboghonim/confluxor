@@ -121,7 +121,7 @@ def trigger_pull_request(event, event_name, repo_id):
 
 def assert_trusted_main(prefix, reader):
     if api(f"{prefix}/git/ref/heads/main", reader)["object"]["sha"] != os.environ["GITHUB_SHA"]:
-        raise ValueError("trusted main advanced; reevaluate from current main")
+        raise MergeTransition("trusted main advanced; reevaluate from current main")
 
 
 def await_merge_snapshot(pr_path, reader, repo_id, number):
@@ -395,13 +395,44 @@ MERGE_WINDOW_SECONDS = 90
 WINDOW_MESSAGE = "Temporary protected merge window. Exact approval is being monitored."
 
 
+class MergeTransition(ValueError):
+    """GitHub can drop its test merge before it reports a completed merge."""
+
+
+def merged_after_transition(repository, repo_id, number, reader, snapshot):
+    # Called only after the temporary pass has been retired. Never retry a grant.
+    prefix = f"/repos/{repository}"
+    identity, target, base, head, tested, author = snapshot
+    for attempt in range(3):
+        if attempt:
+            time.sleep(2)
+        pr = api(f"{prefix}/pulls/{number}", reader)
+        if (pr["number"] != number or pr["base"]["repo"]["id"] != repo_id
+                or (pr["id"], pr["base"]["ref"], pr["head"]["sha"], pr["user"]["id"])
+                != (identity, target, head, author)):
+            return False
+        if pr["state"] == "closed" and pr.get("merged") is True:
+            merged = pr["merge_commit_sha"]
+            if not isinstance(merged, str) or not OID.fullmatch(merged):
+                return False
+            actual = api(f"{prefix}/git/commits/{merged}", reader)
+            if actual["sha"] != merged or [p["sha"] for p in actual["parents"]] != [base, head]:
+                return False
+            expected = actual if tested == merged else api(f"{prefix}/git/commits/{tested}", reader)
+            return (expected["sha"] == tested and bool(OID.fullmatch(expected["tree"]["sha"]))
+                    and actual["tree"]["sha"] == expected["tree"]["sha"])
+    return False
+
+
 def live_window(repository, repo_id, number, reader, operators, snapshot, window):
     """Revalidate authority. Only the synthetic merge ID may vary."""
     prefix = f"/repos/{repository}"
-    assert_trusted_main(prefix, reader)
     pr = api(f"{prefix}/pulls/{number}", reader)
-    if pr.get("state") == "closed" and pr.get("merged") is True:
-        return None
+    if pr["state"] == "closed" or pr["base"]["sha"] != snapshot[2]:
+        raise MergeTransition("pull closed or target advanced")
+    assert_trusted_main(prefix, reader)
+    if pr["mergeable"] is not True or not pr["merge_commit_sha"]:
+        raise MergeTransition("test merge became unavailable during monitoring")
     current = pull_snapshot(pr, repo_id, number)
     if current[:4] != snapshot[:4] or current[5] != snapshot[5]:
         raise ValueError("merge window scope changed")
@@ -447,6 +478,7 @@ def merge_window(repository, repo_id, number, reader, publisher, operators, snap
     if current is None or time.monotonic() >= deadline:
         return
     # The trusted workflow runs on Linux. Bound slow HTTP and Git calls too.
+    transition = False
     previous = signal.signal(signal.SIGALRM, expire_window)
     terminate = signal.signal(signal.SIGTERM, expire_window)
     try:
@@ -459,6 +491,9 @@ def merge_window(repository, repo_id, number, reader, publisher, operators, snap
             current = live_window(repository, repo_id, number, reader, operators, current, window)
             if current is None:
                 break
+    except MergeTransition as event:
+        print("Retiring temporary approval:", str(event), file=sys.stderr)
+        transition = True
     except WindowExpired:
         pass
     finally:
@@ -467,6 +502,9 @@ def merge_window(repository, repo_id, number, reader, publisher, operators, snap
         signal.signal(signal.SIGTERM, terminate)
         record_on_head(repository, repo_id, number, publisher, snapshot, "failure",
                        "Protected merge window closed. Dispatch again for a fresh evaluation.")
+
+    if transition and not merged_after_transition(repository, repo_id, number, reader, snapshot):
+        raise ValueError("merge transition could not be confirmed")
 
 
 def publish(repository, repo_id, number, reader, publisher, operators, snapshot):
@@ -503,7 +541,8 @@ def publish(repository, repo_id, number, reader, publisher, operators, snapshot)
     elif passed and window:
         try:
             merge_window(repository, repo_id, number, reader, publisher, operators, snapshot, window)
-        except Exception:
+        except Exception as error:
+            print("Protected window monitor or retirement failed:", type(error).__name__, file=sys.stderr)
             api(f"{prefix}/check-runs/{int(check['id'])}", publisher, method="PATCH", body={
                 "status": "completed", "conclusion": "failure",
                 "output": {"title": check_name, "summary": "Protected merge authority could not be confirmed."},
